@@ -1,5 +1,18 @@
 % !TEX root = ./main.tex
 % ^ Tells LaTeX Workshop (Cursor/VSCode) to treat this file as the build root.
+%
+% PARTS OF THIS DECK ARE OUT OF DATE. In [0.3], ARENA_materials PR #1279 replaces the sections on Weights & Biases
+% sweeps and on distributed training with a section on training dynamics: the curvature of the loss, the edge of
+% stability, learning rate decay, averaging the weights, and grid search against random search.
+% Out of date in this file:
+%   - the title, "Optimization, Hyperparameters, and Scale"
+%   - "What's today about?": points 2 (Weights & Biases) and 3 (distributed training)
+%   - the slide "Why track experiments? Weights & Biases"
+%   - the slide after it, img/parallelism.png (kinds of parallelism)
+%   - the glossary entry "WandB"
+% Missing: the new section. The slide "Hyperparameter sweeps: grid vs random vs Bayes", which is switched off below,
+% fits it, except for its last point (sweeps in Weights & Biases).
+%
 % Local-dev build-mode toggle. 1 = handout (all \pause overlays collapsed,
 % small PDF), 0 = presentation (each \pause becomes an extra page, for
 % live talks). CI overrides this via latexmk -usepretex regardless of what
@@ -116,11 +129,11 @@
 \begin{frame}
 \frametitle{Gradient descent recap}
 \begin{block}{Gradient descent}
-    $$ \theta_{t+1} = \theta_t - \alpha\, \nabla_\theta \mathcal{L}(\theta_t) $$
+    $$ \theta_{t+1} = \theta_t - \gamma\, \nabla_\theta \mathcal{L}(\theta_t) $$
 \end{block}
 \begin{itemize}
     \pause
-    \item Learning rate $\alpha$ is the single most important hyperparameter.
+    \item Learning rate $\gamma$ is the single most important hyperparameter.
     Too high $\to$ divergence; too low $\to$ glacial progress.
     \pause
     \item In practice we don't compute $\nabla \mathcal{L}$ on the full
@@ -143,7 +156,7 @@
 % ------------------------------------------------------------
 \begin{frame}[fragile]
 \begin{block}{SGD}
-$$ \theta_{t+1} = \theta_t - \alpha\, g_t $$
+$$ \theta_{t+1} = \theta_t - \gamma\, g_t $$
 \end{block}
 \begin{block}{}
 \begin{lstlisting}[basicstyle=\normalsize\ttfamily]
@@ -170,13 +183,13 @@ class SGD:
 \begin{block}{SGD with momentum}
 \vspace{-0.3cm}
 \begin{align*}
-    v_{t+1} &= \mu\, v_t + \nabla_\theta \mathcal{L}(\theta_t) \\
-    \theta_{t+1} &= \theta_t - \alpha\, v_{t+1}
+    b_{t+1} &= \mu\, b_t + \nabla_\theta \mathcal{L}(\theta_t) \\
+    \theta_{t+1} &= \theta_t - \gamma\, b_{t+1}
 \end{align*}
 \end{block}
 \begin{itemize}
     \pause
-    \item $v_t$ is an exponentially weighted sum of past gradients,
+    \item $b_t$ is an exponentially weighted sum of past gradients,
     decayed by $\mu \in [0,1)$ (typically $0.9$).
     \pause
     \item In a ravine, gradient directions across the ravine \emph{cancel}
@@ -197,13 +210,13 @@ class SGD:
 \begin{block}{RMSprop}
 \vspace{-0.3cm}
 \begin{align*}
-    s_{t+1} &= \beta\, s_t + (1-\beta)\, \big(\nabla_\theta \mathcal{L}\big)^2 \\
-    \theta_{t+1} &= \theta_t - \alpha\, \frac{\nabla_\theta \mathcal{L}}{\sqrt{s_{t+1}} + \varepsilon}
+    v_{t+1} &= \alpha\, v_t + (1-\alpha)\, \big(\nabla_\theta \mathcal{L}\big)^2 \\
+    \theta_{t+1} &= \theta_t - \gamma\, \frac{\nabla_\theta \mathcal{L}}{\sqrt{v_{t+1}} + \varepsilon}
 \end{align*}
 \end{block}
 \begin{itemize}
     \pause
-    \item $s_t$ is a moving average of squared gradients (per-parameter).
+    \item $v_t$ is a moving average of squared gradients (per-parameter).
     \pause
     \item Effect: each parameter gets its own \textbf{adaptive learning rate}.
     Parameters with large historical gradients get a smaller one;
@@ -212,7 +225,7 @@ class SGD:
     \item Implicitly handles ill-conditioning --- it's a cheap, online
     approximation of dividing by the diagonal of the Hessian.
     \pause
-    \item \textbf{Memory cost:} $s_t$ is parameter-sized $\Rightarrow$ 1.5$\times$
+    \item \textbf{Memory cost:} $v_t$ is parameter-sized $\Rightarrow$ 1.5$\times$
     memory vs SGD (which stores $\theta$ and $\nabla \mathcal{L}$).
 \end{itemize}
 \end{frame}
@@ -227,7 +240,7 @@ class SGD:
     v_{t+1} &= \beta_2 v_t + (1-\beta_2)\, (\nabla \mathcal{L})^2  &&\text{(second moment)} \\
     \hat{m}_{t+1} &= m_{t+1} / (1 - \beta_1^{t+1})                 &&\text{(bias correction)} \\
     \hat{v}_{t+1} &= v_{t+1} / (1 - \beta_2^{t+1})                 \\
-    \theta_{t+1} &= \theta_t - \alpha\, \hat{m}_{t+1} / (\sqrt{\hat{v}_{t+1}} + \varepsilon)
+    \theta_{t+1} &= \theta_t - \gamma\, \hat{m}_{t+1} / (\sqrt{\hat{v}_{t+1}} + \varepsilon)
 \end{align*}
 \end{block}
 \begin{itemize}
@@ -258,7 +271,7 @@ class SGD:
     \pause
 \end{itemize}
 \begin{block}{AdamW: decoupled weight decay}
-    $$ \theta_{t+1} = \theta_t - \alpha\, \hat{m}_{t+1}/(\sqrt{\hat{v}_{t+1}}+\varepsilon) - \alpha\, \lambda\, \theta_t $$
+    $$ \theta_{t+1} = \theta_t - \gamma\, \hat{m}_{t+1}/(\sqrt{\hat{v}_{t+1}}+\varepsilon) - \gamma\, \lambda\, \theta_t $$
 \end{block}
 \begin{itemize}
     \pause
@@ -415,7 +428,7 @@ optimizer = torch.optim.AdamW([
 \frametitle{Glossary}
 \begin{itemize}
     \item \textbf{Optimizer}: the rule for turning $\nabla \mathcal{L}$ into a parameter update.
-    \item \textbf{Learning rate} $\alpha$: step size. The most important dial.
+    \item \textbf{Learning rate} $\gamma$: step size. The most important dial.
     \item \textbf{Momentum} ($\mu$): exponentially weighted sum of past gradients.
     \item \textbf{Weight decay} ($\lambda$): shrink parameters toward zero each step.
     \item \textbf{Adam}: momentum + per-parameter adaptive LR + bias correction.

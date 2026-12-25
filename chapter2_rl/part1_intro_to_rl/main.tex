@@ -839,6 +839,55 @@ Q-learning guaranteed to converge to $Q_*$.
 	\end{figure}
 \end{frame}
 
+\begin{frame}
+	\frametitle{TD($\lambda$): Mixing Short and Long Updates}
+	\textbf{How many actual rewards do we use before we trust our estimate?}
+	$$
+	G_{t:t+n} = \underbrace{r_{t+1} + \gamma r_{t+2} + \ldots + \gamma^{n-1} r_{t+n}}_{\text{$n$ actual rewards}}
+	+ \underbrace{\gamma^n \hat{Q}_*(s_{t+n}, a_{t+n})}_{\text{our estimate of the rest}}
+	$$
+	\begin{itemize}
+		\item \textbf{Short} ($n=1$: SARSA): little noise, but biased while $\hat{Q}_*$ is wrong.
+		\item \textbf{Long} (to the end of the episode): unbiased, but noisy.
+	\end{itemize}
+	\pause
+	\begin{block}{Mix them all: the $\lambda$-return}
+		\vspace{-0.3cm}
+		\begin{align*}
+		G^\lambda_t &= (1-\lambda) \left( G_{t:t+1} + \lambda\, G_{t:t+2} + \lambda^2 G_{t:t+3} + \ldots \right) \\
+		\hat{Q}_*(s_t, a_t) &\leftarrow \hat{Q}_*(s_t, a_t) + \alpha \left( G^\lambda_t - \hat{Q}_*(s_t, a_t) \right)
+		\end{align*}
+	\end{block}
+	\pause
+	\begin{columns}[c]
+	\begin{column}{0.5\linewidth}
+	\begin{itemize}
+		\item $\lambda = 0$: only $n=1$, so SARSA.
+		\item $\lambda \to 1$: the full return $G_t$.
+		\item $\lambda > 0$: each reward updates many earlier steps at once.
+	\end{itemize}
+	\end{column}
+	\begin{column}{0.48\linewidth}
+	\centering
+	\begin{tikzpicture}
+	\begin{axis}[
+		width=\linewidth, height=3.4cm,
+		xlabel style={yshift=5pt}, ylabel style={yshift=-6pt},
+		xmin=0.5, xmax=12.5, ymin=0, ymax=0.55,
+		xlabel={$n$}, ylabel={weight of $G_{t:t+n}$},
+		xtick={1,4,8,12}, ytick={0,0.5},
+		tick label style={font=\tiny}, label style={font=\scriptsize},
+		legend style={font=\scriptsize, draw=none, fill=none}, legend cell align=left]
+		\addplot[mark=*, mark size=1pt, red, domain=1:12, samples=12] {0.5*0.5^(x-1)};
+		\addlegendentry{$\lambda = 0.5$}
+		\addplot[mark=*, mark size=1pt, blue, domain=1:12, samples=12] {0.1*0.9^(x-1)};
+		\addlegendentry{$\lambda = 0.9$}
+	\end{axis}
+	\end{tikzpicture}
+	\end{column}
+	\end{columns}
+\end{frame}
+
 
 
 \begin{frame}
@@ -933,145 +982,7 @@ Q-learning guaranteed to converge to $Q_*$.
 \end{frame}
 
 
-% \begin{frame}
-% 	\frametitle{Beyond Tabular Learning}
-	
-% \begin{itemize}
-% 	\item All the methods up to this point assume sweeping through 
-% 	all state-action pairs is tractable
-% 	\pause
-% 	\item What about large/continuous state spaces?
-% 	%\pause
-% 	\begin{itemize}
-% 		\item State aggregation?
-% 		%\pause
-% 		\item Parameterised policy $\pi_\theta$, learn best $\theta$?
-% 		%\pause
-% 		\item Craft a heuristic by hand?
-% 	\end{itemize}
-% %\pause
-% 	\item In general, would like the agent to learn useful features for us
-% 	\pause
-% 	\begin{itemize}
-% 		\item Something deep learning excels at!
-% 	\end{itemize}
-% \end{itemize}
-% \end{frame}
-
-% \begin{frame}
-% 	\centering
-% 		\includegraphics[height=\textheight]{img/drake}
-% \end{frame}
-
-% \begin{frame}
-% 	\frametitle{Difficulties with using Neural Networks for RL}
-	
-	
-% 		Neural networks expect to be trained in a supervised learning fashion,
-% 		with batches of data fed in, loss computed, and gradients backpropagated.  
-	
-	
-% 	\textbf{Idea:} Reduce the reinforcement learning problem
-% 	to a supervised learning problem?
-% 		\pause
-% 		\begin{itemize}
-% 		\item Interaction with environment is \textit{NOT} i.i.d
-% 		\begin{itemize}
-% 			\pause
-% 			\item Collect many trajectories, dump into a buffer and shuffle
-% 		\end{itemize}
-% 		\pause
-% 		\item Rewards are sparse
-% 		\begin{itemize}
-% 			\pause
-% 			\item $\varepsilon$-greedy explore, hope for the best
-%                 % \item (Advanced: Add a critic to learn a guess of reward to help the actor)
-% 		\end{itemize}
-% 		\pause
-% 		\item No ground truth to compare against
-% 		\begin{itemize}
-% 			\pause
-% 			\item Bootstrap from current estimates (i.e. Q-Learning)
-% 		\end{itemize}
-% 	\end{itemize}
-% \end{frame}
-
-
-
-% \begin{frame}{Deep Q-Networks (DQN)}
-% 	\begin{itemize}
-% 		\item The Q-Value estimate $\hat{Q}_*(s,a;\theta)$ 
-% 		is now stored as a network, with parameters $\theta$.
-% 		Recall the TD-error for Q-Learning
-% 		$$
-% 		\delta_t = r_{t+1} + \gamma \max_{a'} Q_{*}(s_{t+1}, a'; \theta) 
-% 		- Q_{*}(s_t, a_t;\theta)
-% 		$$
-% 		\pause
-% 		\item \textbf{Idea:} Accumulate experience 
-% 		$(s^i,a^i,r^i,s_{\text{new}}^i)$ via interaction, optimise
-% 		$\theta$ to minimise loss $L(\theta)$ = average TD-error
-% 		\pause
-% 		\begin{itemize}
-% 			\item In practice, experience is accumulated in a buffer, and batches
-% 			are sampled at random to make data ``more i.i.d''
-% 			\pause
-% 			\item Also use seperate set of parameters $\theta_{\text{target}}$ 
-% 			for the target network, copy weights every so often for stability
-% 		\end{itemize}
-% 		\pause
-% 		\begin{align*}
-% 		L(\theta) &=  \mathbb{E} \left[
-% 		\left( r_{t+1} + \gamma \max_{a'} Q_{*}(s_{t+1}, a'; \theta_{\text{target}} ) -  Q_{*}(s_t, a_t; \theta)
-% 		\right)^2 \right] \\
-%         & = \frac{1}{N}\sum_{i=1}^{N} 
-% 		\left(
-% 		r^i + \gamma \max_{a'} Q_{*}(s^i_\text{new}, a'; \theta_{\text{target}} ) -  Q_{*}(s^i, a^i; \theta)
-% 		\right)^2
-% 		\end{align*}
-% 		\pause
-% 		Gradient descent to minimize $L(\theta)$
-% 	\end{itemize}
-% \end{frame}
-
-% \begin{frame}
-%     \centering
-%     \includegraphics[width=\textwidth]{img/dqn_block.png}
-% \end{frame}
-
-% \begin{frame}{Deep Q-Networks (DQN) for Episodic Environments}
-% 	\begin{itemize}
-% 		\item Annoying caveat for episodic environments: Need to modify the TD-error, depending if $s_{t+1}$ 
-% 		is a terminal state.
-% 		\item Assume environment samples $(s_{t+1}, r_{t+1}, d_{t+1})$ given $(s_t, a_t)$,
-% 		where $d_{t+1}$ (done) indicates if the episode ended on timestep $t+1$ ($s_{t+1}$ is arbitrary in such cases).
-% 		\begin{align*}
-% 			\delta_t &= y_t - Q_{*}(s_t, a_t;\theta) \\
-% 		y_t &= \begin{cases}
-% 			r_{t+1} & d_{t+1} = True \\
-% 			r_{t+1} + \gamma \max_{a'} Q_{*}(s_{t+1}, a'; \theta_{\text{target}}) & d_{t+1} = False 
-% 		\end{cases} \\
-% 		&= r_{t+1} + \gamma \max_{a'} Q_{*}(s_{t+1}, a'; \theta_{\text{target}}) \llbracket \text{not } d_{t+1} \rrbracket
-% 		\end{align*}
-% 		Loss function is now
-% 		$$
-% 		L(\theta) = \frac{1}{N} \sum_{i=1}^N \left(y_t - Q_*(s_t,a_t; \theta )\right)^2
-% 		$$
-% 		\end{itemize}
-% \end{frame}
-
-
-% \begin{frame}[fragile]
-% \begin{figure}
-% 	\centering
-% 	\includegraphics[width=0.7\linewidth]{img/dqn_algo}
-%         % generated from algo.tex
-%         \label{fig:dqnalgo}
-% \end{figure}
-
-
-% \end{frame}
-
+% Old slides that are switched off, and that no other deck has.
 
 %\begin{frame}
 %\frametitle{DQN Extensions}	
@@ -1090,55 +1001,6 @@ Q-learning guaranteed to converge to $Q_*$.
 %%		actions taken by the actor. Critic provides lower variance feedback than the environment.
 %	\end{itemize}
 %\end{frame}
-
-%\begin{frame}[fragile]
-%	\begin{algorithm}[H]
-%	\caption{Deep Q-Learning with Replay Buffer}\label{alg:cap}
-%	\begin{algorithmic}[1]
-%		\Input Environment $p$, Number of episodes $M$, replay buffer size $N$
-%		\State Initialise replay buffer $\mathcal{D}$ to capacity $N$
-%		\For{episode = 1 to $M$}
-%		\State Sample initial state $s$ from environment
-%		\State $d \leftarrow$ False
-%		\State Initalize target parameters $\theta_\text{target} \leftarrow \theta$
-%		\While{$d$ = False}
-%		\State $a \leftarrow \begin{cases}
-%			\text{random action} & \text{prob } \varepsilon   \\
-%			\argmax_{a'} Q(s,a' ; \theta ) & \text{prob } 1- \varepsilon 
-%		\end{cases}$
-%		\State Sample $(s_{\text{new}}, r,d) \sim p(\cdot | s,a)$
-%		\State Store experience $(s,a,r,s_{\text{new}},d)$ in $\mathcal{D}$
-%		\State $s_{\text{new}} \leftarrow s$
-%		\If{Learning on this step}
-%		\State Sample minibatch 
-%		$B \leftarrow \{(s^i, a^i, r^i, s^i_{\text{new}}, d^i)\}_{i=1}^{|B|}$
-%		from $\mathcal{D}$
-%		\For{$j=1$ to $|B|$}
-%		\State $y^j \leftarrow \begin{cases}
-%			r^j & d^j = \text{True} \\
-%			r^j + \gamma \max_{a'} Q(s^j_{\text{new}}, a' ; \theta_{\text{target}}) & d^j = \text{False}
-%		\end{cases}$  
-%		\EndFor
-%		\State Define loss $L(\theta) = \frac{1}{|B|}\sum_{i=1}^{|B|} 
-%		\left( y^i - Q(s^i, a^i; \theta ) \right)^2$
-%		\State Gradient descent step $\theta \leftarrow \theta - \eta \nabla_\theta L(\theta)$
-%		\EndIf
-%		\If{Update target this step}
-%		\State $\theta_{\text{target}} \leftarrow \theta$
-%		\EndIf
-%		\EndWhile
-%		\EndFor
-%	\end{algorithmic}
-%	\end{algorithm}
-%%\end{frame}
-%
-%
-%%
-%%\begin{frame}
-%%	\frametitle{Contents}
-%%	\tableofcontents
-%%\end{frame}
-
 
 % \begin{frame}
 % 	\frametitle{CartPole}

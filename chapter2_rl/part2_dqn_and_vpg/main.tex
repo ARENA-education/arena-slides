@@ -479,7 +479,7 @@ VPG runs many environments in parallel for a fixed window of steps (finished epi
 
 \begin{frame}
 
-{\large
+{\normalsize
 \begin{algobox}{2}{Vanilla Policy Gradient ($\gamma = 1$)}
 	\Input Environment $\env$, Number of episodes $M$
 	\For{episode = 1 to $M$}
@@ -489,11 +489,26 @@ VPG runs many environments in parallel for a fixed window of steps (finished epi
 	\State Gradient \textbf{ascent} step $\bth \leftarrow \bth + \alpha \nabla_\bth J(\bth)$
 	\EndFor
 \end{algobox}}
-\vspace{0.5cm}
+\vspace{0.1cm}
 %	\bs
-Only the gradient of this $J(\bth)$ matters: its value is not the expected return.
+{\small Only the gradient of this $J(\bth)$ matters: its value is not the expected return.
 
-VPG runs many environments in parallel for a fixed window of steps (finished episodes auto-reset), learns from that rollout, then discards it and collects another.
+VPG runs many environments in parallel for a fixed window of steps (finished episodes auto-reset), learns from that rollout, then discards it and collects another.}
+\pause
+\begin{columns}[c]
+\begin{column}{0.45\linewidth}
+    \textbf{Second trick:} subtract a \textbf{baseline} $b_t$ from $G_t$, e.g.\ the mean return over
+    all environments. Same gradient on average, usually less noise. Why: tomorrow.
+
+    \vspace{0.2cm}
+    {\footnotesize Each dot: the same gradient, estimated from 32 CartPole games (after 12 updates).}
+\end{column}
+\begin{column}{0.53\linewidth}
+    \centering
+    % 200 estimates of the policy gradient of [2.2.2]'s CartPole agent after 12 updates, 32 games each
+    \includegraphics{baseline_cloud}
+\end{column}
+\end{columns}
 \end{frame}
 
 \begin{frame}

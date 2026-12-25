@@ -68,6 +68,7 @@
     Today: $\pi_\bth$ is now a \textbf{language model}.
     \begin{enumerate}
         \item \textbf{RLHF}: reward model trained on human preferences + KL penalty
+        \\ {\small (given today, trained in [2.4.4])}
         \item \textbf{RLVR}: reward from a verifier that is much harder to reward hack
     \end{enumerate}
 \end{frame}
@@ -307,6 +308,7 @@
         \big(s_t,\ a_t,\ \log \piold(a_t|s_t),\ \log \piref(a_t|s_t),\ \hat{A}_t\big)
         $$
         where $s_t, a_t$ are just the token ids, and $\hat{A}_t = \hat{A}_i$ for every token of $o_i$.
+        The two log-probabilities are for the sampled token only (enough to estimate the KL).
         \item \textbf{Learn:} for $K$ epochs:
         \begin{itemize}
             \item shuffle the $G$ completions into minibatches $\mathcal{B}$
@@ -431,7 +433,7 @@
 
 \begin{frame}
     \frametitle{From preferences to verifiers}
-    \textbf{RLVR}: Reinforcement Learning from \textbf{Verifiable} Rewards.
+    \textbf{RLVR}: Reinforcement Learning with \textbf{Verifiable} Rewards.
     \begin{itemize}
         \item The reward is a \textbf{verifier} with access to ground truth:
         a known answer, a calculator, unit tests, a proof checker.
@@ -782,7 +784,7 @@
         \end{itemize}
         \pause
         \item \textbf{Spend time on the prompt.} A base model just continues the document.
-        Here, a trailing newline took the 3$\times$2 solve rate from $0.50$ to $0.58$.
+        Here, without a trailing newline, about 10\% of completions start with another question.
         \pause
         \item \textbf{Keep the reward simple.} Optimisation pressure can and will find every loophole.
         \pause
