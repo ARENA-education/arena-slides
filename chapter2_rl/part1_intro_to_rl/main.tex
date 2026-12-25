@@ -76,7 +76,7 @@
 	\end{enumerate}  
 	\pause
 	\item RL is vastly different: Agent takes actions in an interactive environment,
-	receive scalar reward as feedback. This lends itself to several problems:
+	receives scalar reward as feedback. This lends itself to several problems:
 	\begin{enumerate}
 		\item  \textbf{Sparse reward:} Sparse feedback to do good
 
@@ -253,10 +253,10 @@
 	\begin{block}{Value Function}
 		\vspace{-0.4cm}
 		\begin{align*}
-		V_\pi(s) =& \mathbb{E}_\pi [G_t | s_t =  s]
+		V_\pi(s) &= \mathbb{E}_\pi [G_t | s_t =  s]
 		\end{align*}
 	\end{block}
-(Expectation is also with respect to the transitional distribution $T$.)
+(Expectation is also with respect to the transition distribution $T$.)
 \end{itemize}
 	
 \end{frame}
@@ -265,7 +265,7 @@
 	\begin{itemize}
 		\item States $\S = \{s_0, s_L, s_R\}$, actions $\A = \{a_L, a_R\}$,
 		possible rewards $\R= \{0,1,2\}$.
-		\item Each transition indicates if an action is taken, the reward returned
+		\item Each arrow shows the action taken (if it matters), the reward returned
 		and which state to transition to
 		\item What is the best action from state $s_0$?
 	\end{itemize}
@@ -337,7 +337,7 @@ How to compute $\mathbb{E}_\pi$?
 	state/.style={circle, draw, thick, minimum size=4mm, inner sep=0pt},
 	action/.style={circle, fill, minimum size=2mm, inner sep=0pt},
 	level distance=7.5mm, sibling distance=22mm, thick,
-	lbl/.style={font=\scriptsize, inner sep=1pt}]
+	lbl/.style={font=\scriptsize, inner sep=3pt}]
 	\node[state, label=right:{$s$}] (s) {}
 		child { node[action, red, label=left:{\red{$a$}}] {}
 			[sibling distance=11mm]
@@ -425,7 +425,7 @@ giving a set of \textbf{linear} simultaneous equations.
 	$$
 \end{block}
 
-Assuming policy $\pi : S \to A$ is deterministic
+Assuming policy $\pi : \S \to \A$ is deterministic
 \begin{block}{Bellman Equation (deterministic policy)}
 	$$
 	V_\pi(s) = \sum_{s'} T(s' | s, a) \left( R(s,a,s') + \gamma V_\pi(s') \right) 
@@ -447,10 +447,10 @@ in terms of the value of all states $\{V_\pi(s')\}_{s' \in \S}$.
 		if $\forall s. V_{\pi_1}(s) \geq V_{\pi_2}(s)$. A policy is \textbf{optimal}
 		if it is better than all other policies. 
 		\pause
-		\item \textbf{Theorem:} An optimal policy $\pi^*$ always exists (may not be unique). 
+		\item \textbf{Theorem:} An optimal policy $\pi_*$ always exists (may not be unique). 
 		Define optimal value function as 
 		$$
-		V_*(s) := \max_{\pi} V_{\pi}(s) \equiv V_{\pi^*}(s)
+		V_*(s) := \max_{\pi} V_{\pi}(s) \equiv V_{\pi_*}(s)
 		$$
 		\pause
 	\end{itemize}
@@ -476,11 +476,10 @@ there are $|\A|^{|\S|}$ many to choose from.
 	\begin{itemize}
 		\item Obviously we have that
 		\begin{align}
-		V_*(s) = & \red{\max_a} \sum_{s'} T(s' | s, \red{a}) \left( R(s,\red{a},s') + \gamma \red{V_*(s')} \right) \\
-		\geq 
-		& \red{\max_a} \sum_{s'} T(s' | s, \red{a}) \left( R(s,\red{a},s') + \gamma \red{ V_{\pi}(s') } \right) \\
-		\geq & \sum_{s'} T(s' | s, \red{\pi(s)}) \left( R(s,\red{\pi(s)},s') + \gamma \red{V_\pi(s')} \right) \\
-         = & V_\pi(s)
+		V_*(s) &= \red{\max_a} \sum_{s'} T(s' | s, \red{a}) \left( R(s,\red{a},s') + \gamma \red{V_*(s')} \right) \\
+		&\geq \red{\max_a} \sum_{s'} T(s' | s, \red{a}) \left( R(s,\red{a},s') + \gamma \red{ V_{\pi}(s') } \right) \\
+		&\geq \sum_{s'} T(s' | s, \red{\pi(s)}) \left( R(s,\red{\pi(s)},s') + \gamma \red{V_\pi(s')} \right) \\
+         &= V_\pi(s)
 		\end{align}
 		\pause
 		
@@ -575,7 +574,7 @@ many steps!
         \item \textbf{Agent} is the algorithm that selects the \textit{policy} based on the \textit{history}.
         \item \textbf{Discount} $\gamma \in [0,1)$. Adjusts how far-sighted agent is. $\gamma = 0$ is \emph{myopic}. $\gamma \to 1$ is \emph{far-sighted}.
         \item \textbf{Return} $G_t = r_{t+1} + \gamma r_{t+2} + \gamma^2 r_{t+3} + \ldots = r_{t+1} + \gamma G_{t+1}$ is sum of \textit{future discounted rewards}.
-        \item \textbf{Goal} is to \textbf{maximise} $G_t$.
+        \item \textbf{Goal} is to \textbf{maximise} the expected return $\mathbb{E}_\pi[G_t]$.
         \item \textbf{Value} function $V_{\pi}(s) = \mathbb{E}_\pi [ G_t | s_t = s]$.
         \item \textbf{Bellman} equation 
         $
@@ -649,16 +648,15 @@ many steps!
 	\pause
 \end{itemize}
 \vspace{-0.5cm}
-We define the \textbf{TD-Error} as the difference 
+For our estimate $\hat{V}_\pi$ of $V_\pi$, we define the \textbf{TD-Error} as the difference 
 $$
-\delta_t := r_{t+1} + \gamma V_\pi(s_{t+1}) - V_\pi(s_t)
+\delta_t := r_{t+1} + \gamma \hat{V}_\pi(s_{t+1}) - \hat{V}_\pi(s_t)
 $$
 \pause
-This then gives us an update rule to improve on our estimate $\hat{V}_\pi$ 
-of $V_\pi$,
+This then gives us an update rule to improve on $\hat{V}_\pi$,
 similar to SGD, called \textit{TD(0)}.
 \begin{align*}
-\hat{V}_\pi(s_t)  \leftarrow &\hat{V}_\pi(s_t) + \alpha \delta_t  
+\hat{V}_\pi(s_t)  &\leftarrow \hat{V}_\pi(s_t) + \alpha \delta_t  
  \equiv \hat{V}_\pi(s_t) + \alpha \left( r_{t+1} + \gamma \hat{V}_\pi(s_{t+1}) - \hat{V}_\pi(s_t) \right) 
 \end{align*}
 where $\alpha \in (0,1]$ is the \textbf{learning rate}.
@@ -749,7 +747,7 @@ Apply same argument as TD(0) to the Q-Value
 	\underset{\substack{s' \sim T(\cdot | s, a)}}{\mathbb{E}} \left[ R(s,a,s') + \gamma Q_*(s', \pi_*(s')) \right]
 \end{align*}
 \pause
-On timestep $t$, this is ``\textit{on average}'', equal to the actual reward $r_{t+1}$, plus the discounted Q-value of the actual next state-action pair $s_{t+1},a_{t+1}$.
+On timestep $t$, this is ``\textit{on average}'' equal to the actual reward $r_{t+1}$, plus the discounted Q-value of the next state-action pair $s_{t+1},a_{t+1}$, if $a_{t+1}$ is optimal.
 $$
 Q_{*}(s_t, a_t) \approx r_{t+1} + \gamma Q_{*}(s_{t+1}, a_{t+1})
 $$
@@ -771,8 +769,8 @@ $$
 \end{cases}
 $$
 \pause
-\textbf{Theorem:} Under ``niceness'' conditions 
-SARSA guaranteed to converge to $Q_*$. 
+\textbf{Theorem:} Under ``niceness'' conditions (incl. $\varepsilon \to 0$)
+SARSA converges to $Q_*$. 
 	
 \end{frame}
 
@@ -782,7 +780,7 @@ SARSA guaranteed to converge to $Q_*$.
 	\begin{itemize}
 		\item Why learn from $a_{t+1}$ when it was a random exploration action? 
 		Why not instead learn
-		from the best\footnote{according to the current Q-value estimates} action $\argmax_{a'} Q(s_{t+1}, a')$ that should have been taken?
+		from the best\footnote{according to the current Q-value estimates} action $\argmax_{a'} \hat{Q}_*(s_{t+1}, a')$ that should have been taken?
 	\end{itemize}
 	\pause
 	
@@ -790,7 +788,7 @@ SARSA guaranteed to converge to $Q_*$.
 $$
 \hat{Q}_*(s_t, a_t)  \leftarrow \hat{Q}_*(s_t,a_t)
 + \alpha \left( 
-r_{t+1} + \gamma \max_{a'} \hat{Q}(s_{t+1}, a') - \hat{Q}(s_t, a_t)
+r_{t+1} + \gamma \max_{a'} \hat{Q}_*(s_{t+1}, a') - \hat{Q}_*(s_t, a_t)
 \right)
 $$
 Actions taken via $\varepsilon$-greedy strategy over $\hat{Q}_*(s,a)$.
@@ -802,7 +800,7 @@ Q-learning guaranteed to converge to $Q_*$.
 
 
 \begin{frame}
-	\frametitle{SARSA v.s. Q-Learning}
+	\frametitle{SARSA vs. Q-Learning}
 	\begin{block}{SARSA Update Rule}
 		$$
 		\hat{Q}_*(s_t, a_t) \leftarrow  \hat{Q}_*(s_t, a_t) + \alpha 
@@ -813,7 +811,7 @@ Q-learning guaranteed to converge to $Q_*$.
 	$$
 	\hat{Q}_*(s_t, a_t)  \leftarrow \hat{Q}_*(s_t,a_t)
 	+ \alpha \left( 
-	r_{t+1} + \gamma \red{\max_{a'}} \hat{Q}(s_{t+1}, \red{a'}) - \hat{Q}(s_t, a_t)
+	r_{t+1} + \gamma \,\red{\max_{a'}}\, \hat{Q}_*(s_{t+1}, \red{a'}) - \hat{Q}_*(s_t, a_t)
 	\right)
 	$$
 \end{block}
@@ -862,7 +860,7 @@ Q-learning guaranteed to converge to $Q_*$.
 		$$
 		% \pause
 		\item Need to balance trying all the arms to get a
-		good estimate of the value of each arm, v.s. always trying
+		good estimate of the value of each arm, vs. always trying
 		to pull the best arm.
 	\end{itemize}
 \end{frame}
@@ -898,7 +896,7 @@ Q-learning guaranteed to converge to $Q_*$.
 %		\end{align*}
 %	where $\iver{P} = 1$ if $P$ evaluates to True, else $\iver{P}=0$.
 	% \pause 
-	\item Choose arm with highest estimated payout: $a_{t+1} := \argmax \hat{Q}_t(a)$.
+	\item Choose arm with highest estimated payout: $a_{t+1} := \argmax_a \hat{Q}_t(a)$.
 	% \pause
 	\item \textbf{Problem:} Can get stuck with a suboptimal arm.
 	\end{itemize}
@@ -909,7 +907,7 @@ Q-learning guaranteed to converge to $Q_*$.
 		\item \textbf{First approach:} Just do random stuff every now and 
 		again, hope for the best
 		$$
-		a^{\epsilon\text{-greedy}}_t = \begin{cases}
+		a^{\epsilon\text{-greedy}}_{t+1} = \begin{cases}
 			\text{Do random action} & \text{Prob } \epsilon \\
 			\argmax_{a'} \hat{Q}_t(a') & \text{Prob } 1-\epsilon 
 		\end{cases}
@@ -917,7 +915,7 @@ Q-learning guaranteed to converge to $Q_*$.
 		\pause
 		\item \textbf{Better approach:} Give a bonus to actions seldom taken
 		\begin{align*}
-		a^{UCB}_t &= \argmax_{a'}
+		a^{UCB}_{t+1} &= \argmax_{a'}
 		\left( 
 		\underbrace{\hat{Q}_t(a')}_{\text{reward estimate}} + \underbrace{c \sqrt{\frac{\ln t}{N_t(a')}}}_{\text{exploration bonus}}
 		\right) \\
@@ -925,11 +923,11 @@ Q-learning guaranteed to converge to $Q_*$.
 		\end{align*}
 		% \pause
 		\item \textbf{Intuition:} Error of
-		$\hat{Q}_t(a)$ is  $\propto \frac{1}{\sqrt{N_t(a)}}$. Add a bonus proportional to this standard error,
+		$\hat{Q}_t(a)$ is  $\propto \frac{1}{\sqrt{N_t(a)}}$. Add a bonus proportional to this error,
 		so actions with uncertain estimates $\equiv$ few samples get explored
 		% \pause
 		\item Add $\ln t$ to numerator to ensure every action is sampled
-		infinitely often. \href{https://tor-lattimore.com/downloads/book/book.pdf}{Theory} says $\ln t$ and $c=2$ best.
+		infinitely often. \href{https://tor-lattimore.com/downloads/book/book.pdf}{Theory} says $\ln t$ and $c=\sqrt{2}$ best (if rewards have variance 1).
 	\end{enumerate}
 	
 \end{frame}

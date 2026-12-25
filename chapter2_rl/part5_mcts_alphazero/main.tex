@@ -81,7 +81,7 @@
     \begin{itemize}
         \item Two player zero-sum game
         \item Deterministic, perfect information
-        \item Reward $r_t \in \{+1,0,-1\}$ for a move that wins/draws/loses, else $0$. $\gamma=1$.
+        \item Reward $r_t \in \{+1,0\}$ for a move that wins/draws, else $0$. $\gamma=1$.
     \end{itemize}
     \end{column}
     \begin{column}{0.32\linewidth}
@@ -94,11 +94,13 @@
     play from any position.
     \end{column}
     \end{columns}
+
+    \vspace{0.15cm}
     \textbf{Return:} the outcome \textbf{for the mover at ply $t$}, and the target for the \blue{critic}.
-    An \textbf{alternating} sum to the game's last ply $T$, where only $r_T \neq 0$:
+    An \textbf{alternating} sum to the game's last ply $T$, where only $r_T$ can be $\neq 0$:
     \vspace{-0.2cm}
     $$
-    z_t = r_t - r_{t+1} + r_{t+2} + \ldots = (-1)^{T-t}\, r_T
+    z_t = r_t - r_{t+1} + r_{t+2} - \ldots = (-1)^{T-t}\, r_T
     $$
 \end{frame}
 
@@ -301,7 +303,7 @@
     between these edges.
 
     \vspace{0.2cm}
-    \small Children are created lazily: one new node per simulation.
+    \small Children are created lazily: at most one new node per simulation.
     \end{column}
     \end{columns}
 \end{frame}
@@ -323,7 +325,7 @@
         \item Exploration is large for moves the \red{prior likes} but we have \textbf{rarely tried},
         and shrinks as $N(s,a)$ grows.
         \item Eventually model exploits moves that are good, and known to be good (visited often).
-        \pause
+        % \pause
         % \item Why $\sqrt{1 + N(s)}$? On a node's first visit every $N = 0$ and $Q = 0$.
         % Without the $+1$ every move scores $0$; with it, the score is $\propto p_{\bth}$,
         % so we follow the prior straight away.
@@ -407,7 +409,7 @@
         \draw[bak] (k-b) -- (k-r);
         \node[vl, anchor=east] at (9.18,-1.9) {$-v$};
         \node[vl, anchor=east] at (9.33,-1.1) {$+v$};
-        \node[vl, anchor=east] at (9.22,-0.32) {$-v$};
+        \node[vl, anchor=center] at (8.98,-0.55) {$-v$};
         \node[lab] at (9,0.35) {Backup};
         % phase arrows
         \foreach \x in {1.4, 4.4, 7.4}
@@ -496,13 +498,14 @@
         \item \textbf{Return} the root visit counts $N(s_0, \cdot)$.
     \end{enumerate}
     \vspace{0.2cm}
-    Each simulation adds \textbf{exactly one node} and makes \textbf{one network call}.
+    Each simulation adds \textbf{at most one node} and makes \textbf{at most one network call}.
 \end{frame}
 
 
 \begin{frame}
     \frametitle{Search makes a better policy}
-    The root visit counts define the \textbf{tree policy}:
+    The root visit counts define the \textbf{target policy} $\pi$, also called the \textbf{tree policy}
+    (not the rule for walking down the tree, which is now PUCT):
     $$
     \pi(a|s) = \frac{N(s,a)}{N(s)}
     \qquad
@@ -519,7 +522,7 @@
         % With 32 simulations it finds the winning column.
         % \pause
         \item Can take an already-trained network, and increase the number of sims to improve performance
-        (test-time compute.)
+        (test-time compute).
     \end{itemize}
     \pause
     \vspace{0.2cm}
@@ -570,30 +573,30 @@
     \end{block}
     \pause
     % Like \texttt{compute\_returns} from VPG ($\gamma = 1$), plus a sign flip each ply.
-    % One row of a generation (red wins on ply 4, then a new game starts):
+    % One row of a generation (red wins at t = 6, with its fourth disc, then a new game starts):
     \begin{center}
     \begin{tikzpicture}[
         cell/.style={draw, thick, minimum size=8.5mm, font=\normalsize},
         lab/.style={font=\scriptsize, anchor=east}]
-        \def\dx{1.25}
+        \def\dx{1.1}
         \node[lab] at (-0.6, 0) {$z_t$};
         \node[lab] at (-0.6, -0.8) {to move};
-        \foreach \i/\m in {0/red, 1/yellow, 2/red, 3/yellow, 4/red, 5/red, 6/yellow, 7/red} {
+        \foreach \i/\m in {0/red, 1/yellow, 2/red, 3/yellow, 4/red, 5/yellow, 6/red, 7/red, 8/yellow} {
             \node[font=\scriptsize] at (\i*\dx, -0.8) {\m};
             \node[font=\scriptsize, gray] at (\i*\dx, -1.2) {$t{=}\i$};
         }
-        \foreach \i/\z/\c in {0/{+1}/red!20, 1/{-1}/yellow!40, 2/{+1}/red!20, 3/{-1}/yellow!40, 4/{+1}/red!20} {
+        \foreach \i/\z/\c in {0/{+1}/red!20, 1/{-1}/yellow!40, 2/{+1}/red!20, 3/{-1}/yellow!40, 4/{+1}/red!20, 5/{-1}/yellow!40, 6/{+1}/red!20} {
             \node[cell, fill=\c] (z\i) at (\i*\dx, 0) {$\z$};
         }
-        \foreach \i in {5,6,7} {
+        \foreach \i in {7,8} {
             \node[cell, fill=gray!15, text=gray] (z\i) at (\i*\dx, 0) {?};
         }
-        \foreach \i/\j in {1/0, 2/1, 3/2, 4/3} {
+        \foreach \i/\j in {1/0, 2/1, 3/2, 4/3, 5/4, 6/5} {
             \draw[->, thick] (z\i.north) to[bend right=50] node[above, font=\scriptsize] {} (z\j.north);
         }
-        \node[font=\scriptsize, anchor=south west, align=left] at ($(z4.north east)+(0.1,0.1)$) {$r_4 = +1$:\\red won};
-        \draw[dashed, thick] (4.5*\dx, 0.6) -- (4.5*\dx, -1.4);
-        \node[font=\scriptsize, gray] at (6*\dx, -1.6) {next game, unfinished: dropped};
+        \node[font=\scriptsize, anchor=south, align=center] at ($(z6.north)+(0,0.25)$) {$r_6 = +1$:\\red won};
+        \draw[dashed, thick] (6.5*\dx, 0.6) -- (6.5*\dx, -1.4);
+        \node[font=\scriptsize, gray, anchor=north, align=center] at (7.5*\dx, -1.4) {next game,\\unfinished: dropped};
     \end{tikzpicture}
     \end{center}
 \end{frame}
@@ -675,7 +678,8 @@
 
 \begin{frame}
     \frametitle{Root Parallelism}
-    Run $B$ games at once, each with its \textbf{own independent tree}.
+    Run $B$ games at once, each with its \textbf{own independent tree}.\\
+    {\small (In the literature: several trees for the \textit{same} position, their root statistics summed.)}
     \begin{center}
     \begin{tikzpicture}[
         nd/.style={circle, draw, minimum size=4.5mm, inner sep=0pt},

@@ -38,7 +38,7 @@
 \frametitle{What's today about?}
 \begin{itemize}
     \item Goal: by the end of today you will have built \textbf{ResNet34} from raw
-    PyTorch primitives, loaded pretrained weights, and used it for transfer learning.
+    PyTorch primitives and loaded pretrained weights. Bonus: use it for transfer learning.
     \pause
     \item The road there:
     \begin{enumerate}
@@ -50,7 +50,7 @@
         \pause
         \item Skip connections + batch norm $\Rightarrow$ ResNet.
         \pause
-        \item Feature extraction: stand on the shoulders of pretrained giants.
+        \item Feature extraction (bonus): stand on the shoulders of pretrained giants.
     \end{enumerate}
     % \pause
     % \item Theme: \textit{build the primitives yourself}, so the rest of the program
@@ -74,7 +74,7 @@
         attention, skip connections) are what make it tractable.
     \end{itemize}
     \pause
-    \item Interpretability work later: it'll be useful both to build models to do interp (e.g. SAEs) and understanding how they're structured is a prerequisite for interpreting them.
+    \item Interpretability work later: useful both for building models to do interp (e.g. SAEs), and because understanding how models are structured is a prerequisite for interpreting them.
 \end{itemize}
 \end{frame}
 
@@ -125,7 +125,7 @@
 \begin{lstlisting}
     for x, y in dataloader:                 # sample data in batches
         y_hat = model(x)                    # forward pass through model
-        loss = my_loss_function(y,y_hat)    # how good was the model?
+        loss = my_loss_function(y_hat, y)   # how good was the model?
         loss.backward()                     # compute gradient of loss w.r.t parameters
         optimizer.step()                    # update parameters to decrease loss
         optimizer.zero_grad()               # reset gradients before next batch
@@ -178,7 +178,7 @@
         \item \textbf{Locality:} nearby pixels are more related than distant ones.
         \pause
         \item \textbf{Translation equivariance:} a cat in the corner is still a
-        cat. Same filter, applied everywhere.
+        cat; its features just move with it. Same filter, applied everywhere.
         \pause
         \item \textbf{Weight sharing:} one kernel gets reused across all positions
         $\Rightarrow$ orders of magnitude fewer parameters.
@@ -293,8 +293,8 @@
 \begin{itemize}
     \item Training ImageNet-scale models from scratch is expensive. What if I just want to change the existing model \textit{slightly}?
     \pause
-    \item \textbf{Transfer learning:} take a pretrained backbone, replace the
-    final classifier, train only the new head on your task.
+    \item \textbf{Feature extraction} (one kind of transfer learning): take a pretrained
+    backbone, replace the final classifier, train only the new head on your task.
     \begin{itemize}
         \item Freeze backbone: \texttt{p.requires\_grad = False} for every
         backbone parameter.
@@ -304,7 +304,7 @@
         \item Optimizer only sees the unfrozen parameters.
     \end{itemize}
     \pause
-    \item Today: take your ResNet34, freeze it, retrain the head on CIFAR-10.
+    \item Today's bonus: take your ResNet34, freeze it, retrain the head on CIFAR-10.
     % \pause
     % \item This is the lever almost every applied DL project pulls first.
 \end{itemize}
@@ -339,7 +339,7 @@
     \rule{0.3\textwidth}{0.5pt}
     \vspace{0.1cm}
 
-    \footnotesize{The whole point of today: build each row above yourself, so
+    \footnotesize{The whole point of today: build most of the rows above yourself, so
     by the end none of it is a black box.}
 \end{itemize}
 }

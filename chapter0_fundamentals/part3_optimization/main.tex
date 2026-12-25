@@ -58,7 +58,7 @@
     \begin{lstlisting}[basicstyle=\small\ttfamily]
     for x, y in dataloader:                
         y_hat = model(x)                   
-        loss = loss_fn(y,y_hat)
+        loss = loss_fn(y_hat, y)
         loss.backward()          
         optimizer.step()         # Build this today
         optimizer.zero_grad()    # Build this today
@@ -96,6 +96,7 @@
         \item \textbf{Plateaus:} gradient is tiny; nothing moves.
     \end{itemize}
 \end{itemize}
+\onslide<2-> % show the picture together with "Ravines"
 \begin{center}
 \begin{tikzpicture}[scale=0.55]
     % Ravine: nested ellipses, very elongated
@@ -175,7 +176,7 @@ class SGD:
 \end{block}
 \begin{itemize}
     \pause
-    \item $v_t$ is an exponentially decaying sum of past gradients,
+    \item $v_t$ is an exponentially weighted sum of past gradients,
     decayed by $\mu \in [0,1)$ (typically $0.9$).
     \pause
     \item In a ravine, gradient directions across the ravine \emph{cancel}
@@ -205,14 +206,14 @@ class SGD:
     \item $s_t$ is a moving average of squared gradients (per-parameter).
     \pause
     \item Effect: each parameter gets its own \textbf{adaptive learning rate}.
-    Parameters with large historical gradients get smaller updates;
-    parameters with tiny gradients get amplified.
+    Parameters with large historical gradients get a smaller one;
+    parameters with tiny gradients get a larger one.
     \pause
     \item Implicitly handles ill-conditioning --- it's a cheap, online
     approximation of dividing by the diagonal of the Hessian.
     \pause
-    \item \textbf{Memory cost:} $s_t$ is parameter-sized $\Rightarrow$ 2$\times$
-    memory vs SGD.
+    \item \textbf{Memory cost:} $s_t$ is parameter-sized $\Rightarrow$ 1.5$\times$
+    memory vs SGD (which stores $\theta$ and $\nabla \mathcal{L}$).
 \end{itemize}
 \end{frame}
 
@@ -237,10 +238,11 @@ class SGD:
     These usually just work.
     \pause
     \item Bias correction matters early in training when $m, v$ are still
-    near zero --- without it the first few steps are tiny.
+    near zero --- without it the first few steps are 3--6$\times$ too \emph{big}
+    ($\sqrt{v}$ is even further below its true value than $m$).
     \pause
     \item \textbf{Memory cost:} $m_t$ \emph{and} $v_t$ are both parameter-sized
-    $\Rightarrow$ 3$\times$ memory vs SGD.
+    $\Rightarrow$ 2$\times$ memory vs SGD.
 \end{itemize}
 \end{frame}
 
@@ -279,7 +281,7 @@ class SGD:
 \begin{tikzpicture}[scale=0.65]
     \draw[->] (0,0) -- (8,0) node[right, font=\small] {step};
     \draw[->] (0,0) -- (0,2.5) node[above, font=\small] {LR};
-    \draw[thick, blue] (0,0) -- (1.5,2) -- plot[smooth, domain=1.5:7.5] ({\x}, {2*cos((\x-1.5)*15)});
+    \draw[thick, blue] (0,0) -- (1.5,2) -- plot[smooth, domain=1.5:7.5] ({\x}, {1+cos((\x-1.5)*30)});
     \node[font=\small, anchor=west] at (0.9, 0.9) {warmup};
     \node[font=\small, anchor=west] at (4.9, 1.55) {cosine decay};
 \end{tikzpicture}
@@ -414,7 +416,7 @@ optimizer = torch.optim.AdamW([
 \begin{itemize}
     \item \textbf{Optimizer}: the rule for turning $\nabla \mathcal{L}$ into a parameter update.
     \item \textbf{Learning rate} $\alpha$: step size. The most important dial.
-    \item \textbf{Momentum} ($\mu$): exponentially decaying sum of past gradients.
+    \item \textbf{Momentum} ($\mu$): exponentially weighted sum of past gradients.
     \item \textbf{Weight decay} ($\lambda$): shrink parameters toward zero each step.
     \item \textbf{Adam}: momentum + per-parameter adaptive LR + bias correction.
     \item \textbf{AdamW}: Adam with decoupled weight decay. Use by default.

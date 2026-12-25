@@ -7,7 +7,8 @@
 # Usage:  ./check-builds.sh [--present]
 #   default     build in handout mode (\HANDOUT=1)
 #   --present   build in presentation mode (\HANDOUT=0)
-# Exit code: 0 if every deck compiles, 1 otherwise.
+# Exit code: 0 if every deck compiles, 1 if one fails, 2 if latexmk is missing
+# or the option is unknown.
 
 set -uo pipefail
 
@@ -19,7 +20,7 @@ handout=1
 case "${1:-}" in
     "")          ;;
     --present)   handout=0 ;;
-    -h|--help)   sed -n '2,12p' "$0"; exit 0 ;;
+    -h|--help)   sed -n '2,11p' "$0"; exit 0 ;;
     *)           echo "usage: $0 [--present]" >&2; exit 2 ;;
 esac
 
