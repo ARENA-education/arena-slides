@@ -7,7 +7,8 @@
 # Usage:  ./check-builds.sh [--present]
 #   default     build in handout mode (\HANDOUT=1)
 #   --present   build in presentation mode (\HANDOUT=0)
-# Exit code: 0 if every deck compiles, 1 otherwise.
+# Exit code: 0 if every deck compiles, 1 if one fails, 2 if latexmk is missing
+# or the option is unknown.
 
 set -uo pipefail
 
@@ -19,9 +20,14 @@ handout=1
 case "${1:-}" in
     "")          ;;
     --present)   handout=0 ;;
-    -h|--help)   sed -n '2,12p' "$0"; exit 0 ;;
+    -h|--help)   sed -n '2,11p' "$0"; exit 0 ;;
     *)           echo "usage: $0 [--present]" >&2; exit 2 ;;
 esac
+
+if ! command -v latexmk >/dev/null 2>&1; then
+    echo "latexmk not found: install it (e.g. apt install latexmk, or tlmgr install latexmk)" >&2
+    exit 2
+fi
 
 mapfile -t decks < <(find "$repo_root" -path "$repo_root/chapter*/part*/main.tex" | sort)
 
@@ -35,7 +41,8 @@ trap 'rm -rf "$tmp"' EXIT
 
 # Each background job writes its result line to stdout and, on success,
 # touches a sentinel file. We collect failures by walking the sentinels
-# after `wait`, which keeps the per-deck log paths inspectable.
+# after `wait`, and print the tail of each failing deck's log (the temp dir,
+# logs included, is deleted on exit).
 build_one() {
     local tex="$1" rel="$2" outdir="$3"
     if latexmk -pdf -cd -file-line-error -halt-on-error -interaction=nonstopmode \

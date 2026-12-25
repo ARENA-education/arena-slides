@@ -68,7 +68,7 @@
         \item \blue{$G_t$ needs full episode.} We want to learn from short, \\
         fixed-length rollouts. \hfill $\to$ \textbf{Use GAE}
         \item \red{$\pi_\bth$ can drift} far from $\pi_{\bth_\old}$ if batches
-        reused. \hfill $\to$ \textbf{clamp $\rho_t(\bth)$}
+        reused. \hfill $\to$ \textbf{Clip $\rho_t(\bth)$}
     \end{enumerate}
     \pause
     Add an \textbf{entropy bonus} to keep exploring, and that's PPO.
@@ -80,8 +80,8 @@
 \begin{frame}
     \frametitle{Advantages}
     \begin{itemize}
-        \item In CartPole, every step of a long episode has a big $G_t$.
-        So VPG pushes up \textit{every} action in it, good or bad.
+        \item In CartPole every reward is $+1$, so $G_t > 0$ at every step.
+        Without a baseline, VPG pushes up \textit{every} action, good or bad.
         \pause
         \item $G_t$ = ``how good was the situation I was in?''
         \item Want: ``was the $a_t$ taken better/worse than what $\pi(\cdot \mid s_t)$ would \textit{usually} do?''
@@ -95,7 +95,7 @@
     \end{block}
     \pause
     \begin{itemize}
-        \item $A > 0$ : $a_t$ was better $\to$ push $\pi(a_t \mid s_t)$ up
+        \item $A > 0$: $a_t$ was better $\to$ push $\pi(a_t \mid s_t)$ up
         \item $A < 0$: $a_t$ was worse $\to$ pull $\pi(a_t \mid s_t)$ down
         \item $G_t$ is a sample of $Q_\pi(s_t,a_t)$, so $G_t - V_\pi(s_t)$
         is a sample of $A_\pi(s_t,a_t)$.
@@ -137,6 +137,7 @@
         \node[box, minimum width=20mm, right=of body, yshift=-13mm] (critic) {critic head};
         \node[right=of actor, align=left] {$\pi_\bth(\cdot \mid s_t)$: \textit{which action?}};
         \node[right=of critic, align=left] {$V_\pth(s_t)$: \textit{how good is $s_t$?}};
+        \node[anchor=west, align=left, font=\footnotesize] at ([xshift=8mm]body -| actor.east) {Atari: as drawn.\\CartPole and MuJoCo:\\two separate networks.};
         \draw[->, thick] (s) -- (body);
         \draw[->, thick] (body.east) -- (actor.west);
         \draw[->, thick] (body.east) -- (critic.west);
@@ -247,7 +248,7 @@
     \begin{block}{Generalised Advantage Estimate (GAE)}
         \vspace{-0.4cm}
         \begin{align*}
-            A_t &\propto A^{(1)}_t + \lambda\,A^{(2)}_t + \lambda^2\,A^{(3)}_t + \ldots \\
+            A_t &= (1-\lambda)\big(A^{(1)}_t + \lambda\,A^{(2)}_t + \lambda^2\,A^{(3)}_t + \ldots\big) \\
             &= \delta_t + (\gamma\lambda)\,\delta_{t+1} + (\gamma\lambda)^2\,\delta_{t+2} + \ldots
         \end{align*}
     \end{block}
@@ -257,7 +258,7 @@
     \begin{itemize}
         \item $\lambda = 0$: $A_t = \delta_t$. \\ Pure TD: trust the critic.
         \item $\lambda = 1$: $A_t = G_t - \Vold(s_t)$. \\ Pure Monte Carlo: trust the rollout.
-        \item $\lambda = 0.95$ (typical): looks about $\frac{1}{1-\gamma\lambda} \approx 17$ steps ahead.
+        \item $\lambda = 0.95$, $\gamma = 0.99$ (typical): looks about $\frac{1}{1-\gamma\lambda} \approx 17$ steps ahead.
     \end{itemize}
     \end{column}
     \begin{column}{0.5\linewidth}
@@ -309,7 +310,7 @@
     \end{center}
     \pause
     \begin{itemize}
-        \item $d_{t+1} = 1$: the episode ended, so don't bootstrap from $s_{t+1}$,
+        \item $d_{t+1} = 1$: the episode \textit{terminated} (a time limit doesn't count), so don't bootstrap from $s_{t+1}$,
         don't leak information over the boundary.
         \item End of the rollout: $\Vold(s_M)$ stands in for everything we didn't see.
         \item Needs the steps \textbf{in time order}: do it once, right after the rollout.
@@ -456,8 +457,9 @@
     \begin{itemize}
         \item \red{Actor terms}: clipped policy gradient, plus the entropy bonus.
         \item \blue{Critic term}: regress $V_\pth(s_t)$ onto $G^\lambda_t$.
-        \item Actor and critic share a backbone, so one optimiser step on $J^{PPO}$
-        updates both heads, and both losses shape the shared features.
+        \item One optimiser step on $J^{PPO}$ updates both actor and critic. If they share a
+        backbone (as for Atari), both losses shape the shared features; for CartPole
+        they are separate networks.
     \end{itemize}
 \end{frame}
 
@@ -470,7 +472,7 @@
     \renewcommand{\arraystretch}{1.3}
     \begin{tabular}{l|l|l}
         \textbf{Stored during rollout} & \textbf{Computed after rollout} & \textbf{Recomputed per minibatch} \\ \hline
-        $s_t,\ a_t,\ r_{t+1},\ d_{t+1}$ & $A_t$ (GAE) & $\pi_\bth(a_t|s_t)$, hence $\rho_t(\bth)$ \\
+        $s_t,\ a_t,\ r_{t+1},\ d_t$ & $A_t$ (GAE) & $\pi_\bth(a_t|s_t)$, hence $\rho_t(\bth)$ \\
         $\log \pi_{\bth_\old}(a_t|s_t)$ & $G^\lambda_t = A_t + V_{\pth_\old}(s_t)$ & $H_\bth(s_t)$ \\
         $V_{\pth_\old}(s_t)$ & & $V_\pth(s_t)$ \\ \hline
         \multicolumn{2}{c|}{\textit{frozen: from the networks at rollout time}} & \textit{live: carries gradients}
@@ -491,9 +493,9 @@
         \item \textbf{Rollout:} run the current policy in all $N$ envs for $M$ steps.
         For each step store
         $$
-        \big(s_t,\ a_t,\ r_{t+1},\ d_{t+1},\ \log \pi_{\bth_\old}(a_t|s_t),\ V_{\pth_\old}(s_t)\big)
+        \big(s_t,\ a_t,\ r_{t+1},\ d_t,\ \log \pi_{\bth_\old}(a_t|s_t),\ V_{\pth_\old}(s_t)\big)
         $$
-        plus $V_{\pth_\old}(s_M)$ to bootstrap from.
+        plus $V_{\pth_\old}(s_M)$ and $d_M$ to bootstrap from.
         \item \textbf{GAE:} one backwards pass over each env's $M$ steps gives
         $A_t$ and $G^\lambda_t$.
         \item \textbf{Learn:} for $K$ epochs:
@@ -532,7 +534,7 @@
         \node[b, fill=blue!10, minimum width=13mm, right=1mm of e3] (e4) {epoch $K$};
         \node[right=4mm of e4, font=\scriptsize] (d) {discard};
         \draw[->, thick] (e4) -- (d);
-        \draw[->, thick] (d.south) to[bend left=12] node[below, font=\scriptsize] {next phase} (r.south);
+        \draw[->, thick] (d.south) to[bend left=20] node[below, font=\scriptsize] {next phase} (r.south);
     \end{tikzpicture}
     \end{center}
     \pause

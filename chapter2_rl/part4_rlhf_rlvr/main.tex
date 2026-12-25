@@ -68,7 +68,8 @@
     Today: $\pi_\bth$ is now a \textbf{language model}.
     \begin{enumerate}
         \item \textbf{RLHF}: reward model trained on human preferences + KL penalty
-        \item \textbf{RLVR}: reward from a verifier impossible to reward hack
+        \\ {\small (given today, trained in [2.4.4])}
+        \item \textbf{RLVR}: reward from a verifier that is much harder to reward hack
     \end{enumerate}
 \end{frame}
 
@@ -81,7 +82,7 @@
         \item \textbf{Policy} $\pi_\bth$: the \textit{pre-trained} language model.
         \item \textbf{Action} $a_t$: the next token. $\A$ is the vocabulary.
         \item \textbf{State} $s_t$: the \textit{whole} sequence so far, $s_t = s_0 a_0 \ldots a_{t-1}$.
-        \item \textbf{Initial State} $s_0$ : the prompt.
+        \item \textbf{Initial State} $s_0$: the prompt.
         \item \textbf{Env}: concatenate, $T(s_t, a_t) = s_t a_t = s_{t+1}$. Simple and deterministic.
     \end{itemize}
     \begin{center}
@@ -106,7 +107,7 @@
     \begin{itemize}
         \item \textbf{Reward}: $0$ on every step, except the last: $r_T = R(s_0 a_0 \ldots a_{T-1})$.
         \item Fixed length $T$, one reward at the end: discounting only multiplies $r_T$ by
-        $\gamma^{T-1}$, so we \textbf{don't discount}. All returns $G_1,\ldots,G_T$ equal final reward $r_T$.
+        $\gamma^{T-1}$, so we \textbf{don't discount}. All returns $G_0,\ldots,G_{T-1}$ equal $r_T$.
         %\item We $\sim$never visit the same state twice. 
         \item All the difficulty is in learning to please $R$.
     \end{itemize}
@@ -127,7 +128,7 @@
     \vspace{0.2cm}
     \textbf{GRPO} (DeepSeekMath, 2024): skip the critic.
     \begin{itemize}
-        \item Sample $G$ \textit{outcomes} $o_1, \ldots, o_G$ from \textit{prompt} $q$,
+        \item Sample $G$ \textit{completions} $o_1, \ldots, o_G$ from \textit{prompt} $q$,
         get rewards $r_1, \ldots, r_G$.
         \item Use the group's \textit{average reward} as the baseline.
     \end{itemize}
@@ -147,17 +148,17 @@
 
 \begin{frame}
     \frametitle{A group, scored}
-    The reward function $R$ counts the number of periods \red{.} in the outcome.
+    The reward function $R$ counts the number of periods \red{.} in the completion.
     \begin{center}
     %\scriptsize
     \renewcommand{\arraystretch}{1.25}
     \begin{tabular}{l|c|c}
         \textbf{completion $o_i$} & \textbf{$r_i$} & \textbf{$\hat{A}_i$} \\ \hline
-        \texttt{\textbf{This is} my favourite recipe for banana bread} & $0$ & \textcolor{red}{$-0.87$} \\
-        \texttt{\textbf{This is} a short story\red{.} It ends well\red{.}} & $2$ & \textcolor{red}{$-0.29$} \\
-        \texttt{\textbf{This is} Dr\red{.} J\red{.} R\red{.} Smith, Ph\red{.}D\red{.}, of the U\red{.}S\red{.} Navy\red{.}} & $8$ & \textcolor{blue}{$+1.44$} \\
-        \texttt{\textbf{This is} Python 3\red{.}11\red{.}4, released by the P\red{.}S\red{.}F\red{.}} & $5$ & \textcolor{blue}{$+0.58$} \\
-        \texttt{\textbf{This is} the best day of my life} & $0$ & \textcolor{red}{$-0.87$}
+        \texttt{\textcolor{gray}{This is} my favourite recipe for banana bread} & $0$ & \textcolor{red}{$-0.87$} \\
+        \texttt{\textcolor{gray}{This is} a short story\red{.} It ends well\red{.}} & $2$ & \textcolor{red}{$-0.29$} \\
+        \texttt{\textcolor{gray}{This is} Dr\red{.} J\red{.} R\red{.} Smith, Ph\red{.}D\red{.}, of the U\red{.}S\red{.} Navy\red{.}} & $8$ & \textcolor{blue}{$+1.44$} \\
+        \texttt{\textcolor{gray}{This is} Python 3\red{.}11\red{.}4, released by the P\red{.}S\red{.}F\red{.}} & $5$ & \textcolor{blue}{$+0.58$} \\
+        \texttt{\textcolor{gray}{This is} the best day of my life} & $0$ & \textcolor{red}{$-0.87$}
     \end{tabular}
     \end{center}
     \small
@@ -189,8 +190,8 @@
         \item $\hat{\Ex}_t$ averages over every generated token in the batch.
         \item $\hat{A}_t = \hat{A}_i$ for every token $t$ of completion $o_i$.
     \end{itemize}
-    \pause
-    \vspace{0.1cm}
+    % \pause
+    % \vspace{0.1cm}
     % \begin{center}
     % \small
     % \renewcommand{\arraystretch}{1.15}
@@ -245,7 +246,7 @@
     We use the \textbf{reverse} KL, $\KL(\pi_\bth \,\|\, \piref)$: $Q = \pi_\bth$ (what we train), $P = \piref$.
     \begin{itemize}
         \item Blows up where $\pi_\bth > 0$ but $\piref = 0$: don't do anything the base model wouldn't.
-        \item Fine for $\pi_\bth=0$ and $\piref>0$ does: we want that!
+        \item Fine where $\pi_\bth=0$ but $\piref>0$: we want that!
         \item $\pi_\bth$ \textbf{concentrates} on part of what $\piref$ already does.
     \end{itemize}
 \end{frame}
@@ -307,6 +308,7 @@
         \big(s_t,\ a_t,\ \log \piold(a_t|s_t),\ \log \piref(a_t|s_t),\ \hat{A}_t\big)
         $$
         where $s_t, a_t$ are just the token ids, and $\hat{A}_t = \hat{A}_i$ for every token of $o_i$.
+        The two log-probabilities are for the sampled token only (enough to estimate the KL).
         \item \textbf{Learn:} for $K$ epochs:
         \begin{itemize}
             \item shuffle the $G$ completions into minibatches $\mathcal{B}$
@@ -328,7 +330,7 @@
 
     \textbf{$\beta > 0$}: the model has to launder periods into plausible text.
     \begin{itemize}
-        \item \texttt{\small J. R. R. Tolkein recommends Python 2.7.12 over Python 3.1.4}
+        \item \texttt{\small J. R. R. Tolkien recommends Python 2.7.12 over Python 3.1.4}
         \item \texttt{\small This is a conversation between Dr. Fedora . . . . . .}
     \end{itemize}
     \pause
@@ -384,14 +386,15 @@
     \pause
     \begin{itemize}
         \item Init $B=0$, model starts same as base
-        \item LoRA param. count $<1\%$ of full model
-        \item Compute $(xA)B$, never for full matrix $AB$
+        \item LoRA param. count $\sim 1\%$ of full model
+        \item Compute $(xA)B$, never the full matrix $AB$
         \item Can fuse the adapter into weights post-training: $W \leftarrow W + AB$.
         \item Apply to every linear layer (except $W_E, W_U$).
-        \item Disable adaptor to recover $\piref$.
+        \item Disable adapter to recover $\piref$.
     \end{itemize}
     \end{column}
     \begin{column}{0.4\linewidth}
+    \onslide<1->  % shown with the formula, not only after the \pause in the left column
     \centering
     \includegraphics[width=0.85\linewidth]{LoraDiagram}
     \end{column}
@@ -430,7 +433,7 @@
 
 \begin{frame}
     \frametitle{From preferences to verifiers}
-    \textbf{RLVR}: Reinforcement Learning from \textbf{Verifiable} Rewards.
+    \textbf{RLVR}: Reinforcement Learning with \textbf{Verifiable} Rewards.
     \begin{itemize}
         \item The reward is a \textbf{verifier} with access to ground truth:
         a known answer, a calculator, unit tests, a proof checker.
@@ -508,7 +511,7 @@
         group & std & effect of $/\text{std}$ \\ \hline
         1 right, 18 wrong (too hard) & $0.23$ & \red{amplified $\times 4.4$} \\
         18 right, 1 wrong (too easy) & $0.23$ & \red{amplified $\times 4.4$} \\
-        10 right, 9 wrong (just right) & $0.51$ & amplified $\times 2.0$
+        10 right, 9 wrong (just right) & $0.51$ & amplified $\times 1.9$
     \end{tabular}
     \end{center}
     \pause
@@ -530,10 +533,10 @@
     \pause
     \begin{itemize}
         \item Every token of $o_i$ has the same $\hat{A}_i$.
-        \item Divide by $\red{1/|o_i|}$, and each token is pushed by $\hat{A}_i / |o_i|$.
+        \item Multiply by $\red{1/|o_i|}$, and each token is pushed by $\hat{A}_i / |o_i|$.
         \item $\hat{A}_i > 0$: shorter correct answers get bigger push per token.
         \item $\hat{A}_i < 0$: longer wrong answers get smaller penalty per token.
-        \item Dr.\ GRPO divides by a \blue{constant}: $L_\text{max}$ = the generation budget to avoid placing any optimization pressure on generation length.
+        \item Dr.\ GRPO divides by a \blue{constant}: $L_\text{max}$ = the generation budget, to avoid placing any optimisation pressure on generation length.
     \end{itemize}
 \end{frame}
 
@@ -729,7 +732,7 @@
     \raggedright
     \tiny
     Sampled text rendered as a chat interface would (words, numbers, lines unchanged); mistakes in red. Qwen3-0.6B-Base $\pm$ RLVR LoRA, $T{=}1$, top-$k$ 50, top-$p$ 0.95.
-    \textbf{Base}: $0/8$ correct ($4$ never box an answer); this one adds its partial products \red{unshifted}, and gets even that sum wrong ($94575$). \textbf{RLVR}: $7/8$ correct, all $7$ the \textit{identical} completion.
+    \textbf{Base}: $0/8$ correct ($4$ never box an answer); this one adds its partial products \red{unshifted}, and gets even that sum wrong (it is $94575$). \textbf{RLVR}: $7/8$ correct, all $7$ the \textit{identical} completion.
 \end{frame}
 
 % \begin{frame}
@@ -781,7 +784,7 @@
         \end{itemize}
         \pause
         \item \textbf{Spend time on the prompt.} A base model just continues the document.
-        Here, a trailing newline on the prompt took 3$\times$2 pass@1 from $0.50$ to $0.56$.
+        Here, without a trailing newline, about 10\% of completions start with another question.
         \pause
         \item \textbf{Keep the reward simple.} Optimisation pressure can and will find every loophole.
         \pause

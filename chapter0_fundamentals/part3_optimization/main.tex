@@ -1,5 +1,18 @@
 % !TEX root = ./main.tex
 % ^ Tells LaTeX Workshop (Cursor/VSCode) to treat this file as the build root.
+%
+% PARTS OF THIS DECK ARE OUT OF DATE. In [0.3], ARENA_materials PR #1279 replaces the sections on Weights & Biases
+% sweeps and on distributed training with a section on training dynamics: the curvature of the loss, the edge of
+% stability, learning rate decay, averaging the weights, and grid search against random search.
+% Out of date in this file:
+%   - the title, "Optimization, Hyperparameters, and Scale"
+%   - "What's today about?": points 2 (Weights & Biases) and 3 (distributed training)
+%   - the slide "Why track experiments? Weights & Biases"
+%   - the slide after it, img/parallelism.png (kinds of parallelism)
+%   - the glossary entry "WandB"
+% Missing: the new section. The slide "Hyperparameter sweeps: grid vs random vs Bayes", which is switched off below,
+% fits it, except for its last point (sweeps in Weights & Biases).
+%
 % Local-dev build-mode toggle. 1 = handout (all \pause overlays collapsed,
 % small PDF), 0 = presentation (each \pause becomes an extra page, for
 % live talks). CI overrides this via latexmk -usepretex regardless of what
@@ -58,7 +71,7 @@
     \begin{lstlisting}[basicstyle=\small\ttfamily]
     for x, y in dataloader:                
         y_hat = model(x)                   
-        loss = loss_fn(y,y_hat)
+        loss = loss_fn(y_hat, y)
         loss.backward()          
         optimizer.step()         # Build this today
         optimizer.zero_grad()    # Build this today
@@ -96,6 +109,7 @@
         \item \textbf{Plateaus:} gradient is tiny; nothing moves.
     \end{itemize}
 \end{itemize}
+\onslide<2-> % show the picture together with "Ravines"
 \begin{center}
 \begin{tikzpicture}[scale=0.55]
     % Ravine: nested ellipses, very elongated
@@ -115,19 +129,20 @@
 \begin{frame}
 \frametitle{Gradient descent recap}
 \begin{block}{Gradient descent}
-    $$ \theta_{t+1} = \theta_t - \alpha\, \nabla_\theta \mathcal{L}(\theta_t) $$
+    $$ \theta_{t+1} = \theta_t - \gamma\, \nabla_\theta \mathcal{L}(\theta_t) $$
 \end{block}
 \begin{itemize}
     \pause
-    \item Learning rate $\alpha$ is the single most important hyperparameter.
+    \item Learning rate $\gamma$ is the single most important hyperparameter.
     Too high $\to$ divergence; too low $\to$ glacial progress.
     \pause
     \item In practice we don't compute $\nabla \mathcal{L}$ on the full
     dataset --- we use \textbf{batches}. The gradient becomes a noisy
     estimate, but each step is much cheaper.
     \pause
-    \item If the batch size is too large, one can do several forward passes
-    over mini-batches and accumulate gradients to emulate a larger batch size.
+    \item If the batch size you want doesn't fit in memory, do several forward and
+    backward passes over smaller mini-batches and accumulate gradients before
+    each optimizer step, to emulate the larger batch size.
     \pause
     \item \textbf{Batch size:}
     \begin{itemize}
@@ -141,11 +156,11 @@
 % ------------------------------------------------------------
 \begin{frame}[fragile]
 \begin{block}{SGD}
-$$ \theta_{t+1} = \theta_t - \alpha\, g_t $$
+$$ \theta_{t+1} = \theta_t - \gamma\, g_t $$
 \end{block}
 \begin{block}{}
 \begin{lstlisting}[basicstyle=\normalsize\ttfamily]
-class SGD(Optimizer):
+class SGD:
     def __init__(self, params, lr):
         self.params = list(params)
         self.lr = lr
@@ -153,11 +168,11 @@ class SGD(Optimizer):
     @torch.no_grad()
     def step(self):
         for p in self.params:
-            p = p - self.lr * p.grad  # SGD update
+            p -= self.lr * p.grad  # in-place SGD update
 
     def zero_grad(self):
         for p in self.params:
-            p.grad.zero_()
+            p.grad = None
 \end{lstlisting}
 \end{block}
 \end{frame}
@@ -168,13 +183,13 @@ class SGD(Optimizer):
 \begin{block}{SGD with momentum}
 \vspace{-0.3cm}
 \begin{align*}
-    v_{t+1} &= \mu\, v_t + \nabla_\theta \mathcal{L}(\theta_t) \\
-    \theta_{t+1} &= \theta_t - \alpha\, v_{t+1}
+    b_{t+1} &= \mu\, b_t + \nabla_\theta \mathcal{L}(\theta_t) \\
+    \theta_{t+1} &= \theta_t - \gamma\, b_{t+1}
 \end{align*}
 \end{block}
 \begin{itemize}
     \pause
-    \item $v_t$ is an exponentially weighted moving average of past gradients,
+    \item $b_t$ is an exponentially weighted sum of past gradients,
     decayed by $\mu \in [0,1)$ (typically $0.9$).
     \pause
     \item In a ravine, gradient directions across the ravine \emph{cancel}
@@ -195,23 +210,23 @@ class SGD(Optimizer):
 \begin{block}{RMSprop}
 \vspace{-0.3cm}
 \begin{align*}
-    s_{t+1} &= \beta\, s_t + (1-\beta)\, \big(\nabla_\theta \mathcal{L}\big)^2 \\
-    \theta_{t+1} &= \theta_t - \alpha\, \frac{\nabla_\theta \mathcal{L}}{\sqrt{s_{t+1}} + \varepsilon}
+    v_{t+1} &= \alpha\, v_t + (1-\alpha)\, \big(\nabla_\theta \mathcal{L}\big)^2 \\
+    \theta_{t+1} &= \theta_t - \gamma\, \frac{\nabla_\theta \mathcal{L}}{\sqrt{v_{t+1}} + \varepsilon}
 \end{align*}
 \end{block}
 \begin{itemize}
     \pause
-    \item $s_t$ is a moving average of squared gradients (per-parameter).
+    \item $v_t$ is a moving average of squared gradients (per-parameter).
     \pause
     \item Effect: each parameter gets its own \textbf{adaptive learning rate}.
-    Parameters with large historical gradients get smaller updates;
-    parameters with tiny gradients get amplified.
+    Parameters with large historical gradients get a smaller one;
+    parameters with tiny gradients get a larger one.
     \pause
     \item Implicitly handles ill-conditioning --- it's a cheap, online
     approximation of dividing by the diagonal of the Hessian.
     \pause
-    \item \textbf{Memory cost:} $s_t$ is parameter-sized $\Rightarrow$ 2$\times$
-    memory vs SGD.
+    \item \textbf{Memory cost:} $v_t$ is parameter-sized $\Rightarrow$ 1.5$\times$
+    memory vs SGD (which stores $\theta$ and $\nabla \mathcal{L}$).
 \end{itemize}
 \end{frame}
 
@@ -225,7 +240,7 @@ class SGD(Optimizer):
     v_{t+1} &= \beta_2 v_t + (1-\beta_2)\, (\nabla \mathcal{L})^2  &&\text{(second moment)} \\
     \hat{m}_{t+1} &= m_{t+1} / (1 - \beta_1^{t+1})                 &&\text{(bias correction)} \\
     \hat{v}_{t+1} &= v_{t+1} / (1 - \beta_2^{t+1})                 \\
-    \theta_{t+1} &= \theta_t - \alpha\, \hat{m}_{t+1} / (\sqrt{\hat{v}_{t+1}} + \varepsilon)
+    \theta_{t+1} &= \theta_t - \gamma\, \hat{m}_{t+1} / (\sqrt{\hat{v}_{t+1}} + \varepsilon)
 \end{align*}
 \end{block}
 \begin{itemize}
@@ -236,10 +251,11 @@ class SGD(Optimizer):
     These usually just work.
     \pause
     \item Bias correction matters early in training when $m, v$ are still
-    near zero --- without it the first few steps are tiny.
+    near zero --- without it the first few steps are 3--6$\times$ too \emph{big}
+    ($\sqrt{v}$ is even further below its true value than $m$).
     \pause
     \item \textbf{Memory cost:} $m_t$ \emph{and} $v_t$ are both parameter-sized
-    $\Rightarrow$ 3$\times$ memory vs SGD.
+    $\Rightarrow$ 2$\times$ memory vs SGD.
 \end{itemize}
 \end{frame}
 
@@ -255,7 +271,7 @@ class SGD(Optimizer):
     \pause
 \end{itemize}
 \begin{block}{AdamW: decoupled weight decay}
-    $$ \theta_{t+1} = \theta_t - \alpha\, \hat{m}_{t+1}/(\sqrt{\hat{v}_{t+1}}+\varepsilon) - \alpha\, \lambda\, \theta_t $$
+    $$ \theta_{t+1} = \theta_t - \gamma\, \hat{m}_{t+1}/(\sqrt{\hat{v}_{t+1}}+\varepsilon) - \gamma\, \lambda\, \theta_t $$
 \end{block}
 \begin{itemize}
     \pause
@@ -278,9 +294,9 @@ class SGD(Optimizer):
 \begin{tikzpicture}[scale=0.65]
     \draw[->] (0,0) -- (8,0) node[right, font=\small] {step};
     \draw[->] (0,0) -- (0,2.5) node[above, font=\small] {LR};
-    \draw[thick, blue] (0,0) -- (1.5,2) -- plot[smooth, domain=1.5:7.5] ({\x}, {2*cos((\x-1.5)*15)});
-    \node[font=\small] at (0.75, 2.2) {warmup};
-    \node[font=\small] at (4.5, 1.4) {cosine decay};
+    \draw[thick, blue] (0,0) -- (1.5,2) -- plot[smooth, domain=1.5:7.5] ({\x}, {1+cos((\x-1.5)*30)});
+    \node[font=\small, anchor=west] at (0.9, 0.9) {warmup};
+    \node[font=\small, anchor=west] at (4.9, 1.55) {cosine decay};
 \end{tikzpicture}
 \end{center}
 \begin{itemize}
@@ -337,7 +353,7 @@ optimizer = torch.optim.AdamW([
 
 \begin{frame}[plain]
     \centering
-    \includegraphics[width=\paperwidth]{img/parallelism.png}
+    \makebox[\textwidth][c]{\includegraphics[width=\paperwidth]{img/parallelism.png}}
     \end{frame}
 % % ------------------------------------------------------------
 % \begin{frame}
@@ -412,8 +428,8 @@ optimizer = torch.optim.AdamW([
 \frametitle{Glossary}
 \begin{itemize}
     \item \textbf{Optimizer}: the rule for turning $\nabla \mathcal{L}$ into a parameter update.
-    \item \textbf{Learning rate} $\alpha$: step size. The most important dial.
-    \item \textbf{Momentum} ($\mu$): exponentially weighted average of past gradients.
+    \item \textbf{Learning rate} $\gamma$: step size. The most important dial.
+    \item \textbf{Momentum} ($\mu$): exponentially weighted sum of past gradients.
     \item \textbf{Weight decay} ($\lambda$): shrink parameters toward zero each step.
     \item \textbf{Adam}: momentum + per-parameter adaptive LR + bias correction.
     \item \textbf{AdamW}: Adam with decoupled weight decay. Use by default.
